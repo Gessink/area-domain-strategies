@@ -21,7 +21,7 @@
  * https://github.com/Gessink/area-domain-strategies
  */
 
-const VERSION = "1.11.0";
+const VERSION = "1.15.0";
 
 /* ================================================================== *
  * Shared core
@@ -1802,6 +1802,13 @@ const COMPANIONS = {
   washdata: {
     card: "washdata-card",
     platform: "ha_washdata",
+    // Since WashData Card 1.2.0 the card also shows a Samsung washer, dryer
+    // or dishwasher on SmartThings; such a device is recognised by its
+    // machine state entity.
+    also: {
+      platform: "smartthings",
+      translation_keys: ["washer_machine_state", "dryer_machine_state", "dishwasher_machine_state"],
+    },
     icon: "mdi:washing-machine",
     // The lifetime total is a nice figure on a dedicated page, but on a room
     // page it is noise next to a running cycle.
@@ -1833,10 +1840,14 @@ function companionDevices(hass, cfg, name, areas) {
   if (!spec || !hass.entities) return [];
   const scope = new Set(areas);
   const found = [];
+  const also = spec.also;
+  const matches = (reg) =>
+    reg.platform === spec.platform ||
+    (!!also && reg.platform === also.platform && also.translation_keys.includes(reg.translation_key));
 
   Object.keys(hass.entities).forEach((entityId) => {
     const reg = hass.entities[entityId];
-    if (!reg || reg.platform !== spec.platform || !reg.device_id) return;
+    if (!reg || !reg.device_id || !matches(reg)) return;
     if (found.indexOf(reg.device_id) >= 0) return;
     const areaId = entityAreaId(hass, entityId);
     if (!areaId || !scope.has(areaId)) return;

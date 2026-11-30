@@ -93,7 +93,7 @@ views:
 | Lights | The covering group full width, then the lamps |
 | Covers | Covers and valves |
 | Climate | Thermostat cards for climate and water heaters |
-| Laundry | A [WashData card][washdata-card] per WashData appliance in the room, when that card is installed |
+| Laundry | A [WashData card][washdata-card] per WashData appliance, or SmartThings washer, dryer or dishwasher, in the room, when that card is installed |
 | Media | Media players, as media control cards |
 | Sensors | Temperature, humidity and air pressure, as sensor cards with a graph |
 | Security | Alarm panels, locks, and the binary sensors that watch doors, windows, motion, smoke, gas, water and tampering |
@@ -162,7 +162,7 @@ Some rooms deserve a card from another repository. A section can name one, and i
     log: 3          # passed straight to the card
 ```
 
-Right now `washdata` is the one on offer, for [WashData Card][washdata-card]: one card per WashData appliance in the room, full width, placed after the thermostats. Installed is checked against the custom element and the card registry, the device against the entity registry's `platform`. With one appliance the heading is its name; with several it is the card's own name.
+Right now `washdata` is the one on offer, for [WashData Card][washdata-card]: one card per WashData appliance in the room, full width, placed after the thermostats. A Samsung washer, dryer or dishwasher on SmartThings gets one too, since WashData Card 1.2.0 shows those; it is recognised by its machine state entity (`washer_machine_state`, `dryer_machine_state` or `dishwasher_machine_state`). Installed is checked against the custom element and the card registry, the device against the entity registry's `platform`. With one appliance the heading is its name; with several it is the card's own name.
 
 The card speaks for the whole appliance, so **every entity on that device is taken off the rest of the page**: its maintenance switch does not turn up again under other devices, nor its buttons under the catch-all. The lifetime energy total is switched off here too, since it says little next to a running cycle; `card_options: {show_energy: true}` puts it back.
 
