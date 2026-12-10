@@ -21,7 +21,7 @@
  * https://github.com/Gessink/area-domain-strategies
  */
 
-const VERSION = "1.15.0";
+const VERSION = "1.16.0";
 
 /* ================================================================== *
  * Shared core
@@ -525,6 +525,48 @@ function resolveColor(color) {
   return color;
 }
 
+/* ------------------------------------------------------------------ *
+ * Brightness and colour temperature in one row
+ *
+ * With light-brightness-temp-feature installed, a light with colour
+ * temperature gets that one feature row instead of the native brightness
+ * and colour temperature rows. Resources load side by side, so a strategy
+ * can run before the feature has registered itself: when the resource is
+ * listed, wait for it once per page load; when it is not, don't wait.
+ * https://github.com/Gessink/light-brightness-temp-feature
+ * ------------------------------------------------------------------ */
+
+const BRIGHTNESS_TEMP_FEATURE = "light-brightness-temp";
+const BRIGHTNESS_TEMP_RESOURCE = /light-brightness-temp-feature/;
+const BRIGHTNESS_TEMP_WAIT_MS = 5000;
+let brightnessTempProbe = null;
+
+function brightnessTempRegistered() {
+  return (window.customCardFeatures || []).some((f) => f && f.type === BRIGHTNESS_TEMP_FEATURE);
+}
+
+function probeBrightnessTemp(hass) {
+  if (brightnessTempRegistered()) return Promise.resolve(true);
+  if (!brightnessTempProbe) {
+    brightnessTempProbe = (async () => {
+      let listed = false;
+      try {
+        const resources = await hass.callWS({ type: "lovelace/resources" });
+        listed = (resources || []).some((r) => BRIGHTNESS_TEMP_RESOURCE.test(r.url || ""));
+      } catch (_err) {
+        listed = false;
+      }
+      if (!listed) return false;
+      await Promise.race([
+        customElements.whenDefined(BRIGHTNESS_TEMP_FEATURE),
+        new Promise((resolve) => setTimeout(resolve, BRIGHTNESS_TEMP_WAIT_MS)),
+      ]);
+      return brightnessTempRegistered();
+    })();
+  }
+  return brightnessTempProbe;
+}
+
 // Relevant controls per domain, derived from what the entity actually supports.
 // hass is optional. Without it a light gets no colour feature, which is what
 // the compact room overview sections want; the full tiles pass it along.
@@ -537,8 +579,12 @@ function featuresFor(stateObj, hass) {
   switch (domain) {
     case "light": {
       const modes = attrs.supported_color_modes || [];
-      if (modes.some((m) => BRIGHTNESS_MODES.includes(m))) out.push({ type: "light-brightness" });
-      if (modes.includes("color_temp")) out.push({ type: "light-color-temp" });
+      if (modes.includes("color_temp") && brightnessTempRegistered()) {
+        out.push({ type: `custom:${BRIGHTNESS_TEMP_FEATURE}` });
+      } else {
+        if (modes.some((m) => BRIGHTNESS_MODES.includes(m))) out.push({ type: "light-brightness" });
+        if (modes.includes("color_temp")) out.push({ type: "light-color-temp" });
+      }
       if (hass && modes.some((m) => COLOR_MODES.includes(m)) && supportsLightColorFeature(hass)) {
         out.push({ type: "light-color" });
       }
@@ -824,11 +870,13 @@ function buildSection(config, hass) {
 
 class AreaDomainSectionStrategy {
   static async generate(config, hass) {
+    await probeBrightnessTemp(hass);
     return buildSection(config, hass);
   }
 
   // Older Home Assistant releases call this instead.
   static async generateSection(info) {
+    await probeBrightnessTemp(info.hass);
     return buildSection(info.config, info.hass);
   }
 
@@ -973,11 +1021,13 @@ function buildRoomSection(config, hass) {
 
 class AreaRoomSectionStrategy {
   static async generate(config, hass) {
+    await probeBrightnessTemp(hass);
     return buildRoomSection(config, hass);
   }
 
   // Older Home Assistant releases call this instead.
   static async generateSection(info) {
+    await probeBrightnessTemp(info.hass);
     return buildRoomSection(info.config, info.hass);
   }
 
@@ -1036,10 +1086,12 @@ function buildAreasView(config, hass) {
 
 class AreaDomainAreasStrategy {
   static async generate(config, hass) {
+    await probeBrightnessTemp(hass);
     return buildAreasView(config, hass);
   }
 
   static async generateView(info) {
+    await probeBrightnessTemp(info.hass);
     return buildAreasView(info.config, info.hass);
   }
 
@@ -1141,10 +1193,12 @@ function buildTabsView(config, hass) {
 
 class AreaDomainTabsStrategy {
   static async generate(config, hass) {
+    await probeBrightnessTemp(hass);
     return buildTabsView(config, hass);
   }
 
   static async generateView(info) {
+    await probeBrightnessTemp(info.hass);
     return buildTabsView(info.config, info.hass);
   }
 
@@ -1168,10 +1222,12 @@ function buildTabsDashboard(config, hass) {
 
 class AreaDomainTabsDashboardStrategy {
   static async generate(config, hass) {
+    await probeBrightnessTemp(hass);
     return buildTabsDashboard(config, hass);
   }
 
   static async generateDashboard(info) {
+    await probeBrightnessTemp(info.hass);
     return buildTabsDashboard(info.config, info.hass);
   }
 
@@ -2420,10 +2476,12 @@ async function buildRoomView(config, hass) {
 
 class AreaDomainRoomStrategy {
   static async generate(config, hass) {
+    await probeBrightnessTemp(hass);
     return buildRoomView(config, hass);
   }
 
   static async generateView(info) {
+    await probeBrightnessTemp(info.hass);
     return buildRoomView(info.config, info.hass);
   }
 
@@ -2437,10 +2495,12 @@ customElements.define("ll-strategy-view-area-domain-room", AreaDomainRoomStrateg
 // Same page as a dashboard strategy, which is the route that gets a UI editor.
 class AreaDomainRoomDashboardStrategy {
   static async generate(config, hass) {
+    await probeBrightnessTemp(hass);
     return { views: [await buildRoomView(config, hass)] };
   }
 
   static async generateDashboard(info) {
+    await probeBrightnessTemp(info.hass);
     return { views: [await buildRoomView(info.config, info.hass)] };
   }
 

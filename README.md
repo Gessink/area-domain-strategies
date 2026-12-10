@@ -54,7 +54,7 @@ The view is a plain Home Assistant sections view: `max_columns`, the responsive 
 | `sort_by_height` | boolean | `true` | Keep equally tall cards together. See [Card order](#card-order). |
 | `hide_empty_areas` | boolean | `true` | Skip areas with no matching devices at all. |
 | `show_counts` | boolean | `true` | Show how many are active under each chip. |
-| `features` | boolean | `true` | Give tile cards their domain controls. A light that can take a colour also gets the hue strip (`light-color`) on Home Assistant 2026.11 and later; older versions don't know that feature, so it is left out there. |
+| `features` | boolean | `true` | Give tile cards their domain controls. A light that can take a colour also gets the hue strip (`light-color`) on Home Assistant 2026.11 and later; older versions don't know that feature, so it is left out there. With [light-brightness-temp-feature][brightness-temp] installed, a light with colour temperature gets brightness and colour temperature in one row instead of two. |
 | `groups` / `groups_first` | | | See [Groups](#groups). |
 | `mode` | `all` \| `active` \| `inactive` \| `unavailable` | `all` | Which entities the sections list. |
 | `exclude_*` / `include_*` | | | See the section options below. |
@@ -511,7 +511,7 @@ The full order is: the covering group, then tall to short, then by name. Set `so
 
 | Domain | Features, when the entity supports them |
 | --- | --- |
-| `light` | brightness slider, colour temperature |
+| `light` | brightness slider, colour temperature, colour (hue strip); brightness and colour temperature share one row with [light-brightness-temp-feature][brightness-temp] |
 | `cover` | open/stop/close, position slider |
 | `valve` | open/close |
 | `fan` | speed |
@@ -541,3 +541,4 @@ MIT
 [hacs-url]: https://github.com/hacs/integration
 
 [washdata-card]: https://github.com/Gessink/WashData-card
+[brightness-temp]: https://github.com/Gessink/light-brightness-temp-feature
