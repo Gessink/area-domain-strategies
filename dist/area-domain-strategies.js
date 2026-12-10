@@ -21,7 +21,7 @@
  * https://github.com/Gessink/area-domain-strategies
  */
 
-const VERSION = "1.16.0";
+const VERSION = "1.16.1";
 
 /* ================================================================== *
  * Shared core
@@ -586,7 +586,9 @@ function featuresFor(stateObj, hass) {
         if (modes.includes("color_temp")) out.push({ type: "light-color-temp" });
       }
       if (hass && modes.some((m) => COLOR_MODES.includes(m)) && supportsLightColorFeature(hass)) {
-        out.push({ type: "light-color" });
+        // Saturation folds into a square next to the hue strip, so this
+        // stays one row; without it the feature shows hue only.
+        out.push({ type: "light-color", controls: "hue_saturation" });
       }
       break;
     }
