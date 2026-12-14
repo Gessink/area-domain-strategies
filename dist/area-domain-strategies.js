@@ -21,7 +21,7 @@
  * https://github.com/Gessink/area-domain-strategies
  */
 
-const VERSION = "1.17.0";
+const VERSION = "1.17.1";
 
 /* ================================================================== *
  * Shared core
@@ -585,16 +585,41 @@ function probeAdaptive(hass) {
   return adaptiveProbe;
 }
 
-// Whether an Adaptive Lighting switch lists this light, asked through the
-// feature's own registration so the rule lives in one place.
+// The lights an Adaptive Lighting switch lists itself, read from its
+// configuration attribute (include_config_in_attributes).
+function adaptiveListedLights(hass) {
+  const out = new Set();
+  Object.keys(hass.states || {}).forEach((id) => {
+    if (!id.startsWith("switch.adaptive_lighting_")) return;
+    const cfg = hass.states[id].attributes.configuration;
+    if (cfg && Array.isArray(cfg.lights)) cfg.lights.forEach((l) => out.add(l));
+  });
+  return out;
+}
+
+function adaptiveMembers(hass, entityId, seen) {
+  const out = seen || new Set();
+  const stateObj = hass.states[entityId];
+  const members = stateObj ? groupMembers(stateObj) : null;
+  (members || []).forEach((m) => {
+    if (out.has(m)) return;
+    out.add(m);
+    adaptiveMembers(hass, m, out);
+  });
+  return out;
+}
+
+// The row goes on the topmost light Adaptive Lighting drives: one a switch
+// lists itself, and not a member of another listed light. A Lightener or
+// group light gets it; the lamps inside it do not, or every lamp on the page
+// would carry the same three buttons.
 function adaptiveCovers(hass, entityId) {
-  const entry = (window.customCardFeatures || []).find((f) => f && f.type === ADAPTIVE_FEATURE);
-  if (!entry || typeof entry.isSupported !== "function") return false;
-  try {
-    return !!entry.isSupported(hass, { entity_id: entityId });
-  } catch (_err) {
-    return false;
+  const listed = adaptiveListedLights(hass);
+  if (!listed.has(entityId)) return false;
+  for (const other of listed) {
+    if (other !== entityId && adaptiveMembers(hass, other).has(entityId)) return false;
   }
+  return true;
 }
 
 function probeBrightnessTemp(hass) {
