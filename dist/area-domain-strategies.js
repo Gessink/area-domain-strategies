@@ -21,7 +21,7 @@
  * https://github.com/Gessink/area-domain-strategies
  */
 
-const VERSION = "1.16.1";
+const VERSION = "1.17.0";
 
 /* ================================================================== *
  * Shared core
@@ -545,7 +545,63 @@ function brightnessTempRegistered() {
   return (window.customCardFeatures || []).some((f) => f && f.type === BRIGHTNESS_TEMP_FEATURE);
 }
 
+/* ------------------------------------------------------------------ *
+ * Adaptive Lighting
+ *
+ * area-domain-chips 1.7.0 and later register `adaptive-lighting-feature`: a
+ * row with Automatic, Manual and Night light for a light that an Adaptive
+ * Lighting switch covers. A full tile of such a light gets that row; the
+ * compact room overview sections do not, so a room card stays one row
+ * shorter. Waited for the same way as the brightness feature above.
+ * ------------------------------------------------------------------ */
+
+const ADAPTIVE_FEATURE = "adaptive-lighting-feature";
+const ADAPTIVE_RESOURCE = /area-domain-chips/;
+let adaptiveProbe = null;
+
+function adaptiveRegistered() {
+  return (window.customCardFeatures || []).some((f) => f && f.type === ADAPTIVE_FEATURE);
+}
+
+function probeAdaptive(hass) {
+  if (adaptiveRegistered()) return Promise.resolve(true);
+  if (!adaptiveProbe) {
+    adaptiveProbe = (async () => {
+      let listed = false;
+      try {
+        const resources = await hass.callWS({ type: "lovelace/resources" });
+        listed = (resources || []).some((r) => ADAPTIVE_RESOURCE.test(r.url || ""));
+      } catch (_err) {
+        listed = false;
+      }
+      if (!listed) return false;
+      await Promise.race([
+        customElements.whenDefined(ADAPTIVE_FEATURE),
+        new Promise((resolve) => setTimeout(resolve, BRIGHTNESS_TEMP_WAIT_MS)),
+      ]);
+      return adaptiveRegistered();
+    })();
+  }
+  return adaptiveProbe;
+}
+
+// Whether an Adaptive Lighting switch lists this light, asked through the
+// feature's own registration so the rule lives in one place.
+function adaptiveCovers(hass, entityId) {
+  const entry = (window.customCardFeatures || []).find((f) => f && f.type === ADAPTIVE_FEATURE);
+  if (!entry || typeof entry.isSupported !== "function") return false;
+  try {
+    return !!entry.isSupported(hass, { entity_id: entityId });
+  } catch (_err) {
+    return false;
+  }
+}
+
 function probeBrightnessTemp(hass) {
+  return Promise.all([probeBrightnessTempOnly(hass), probeAdaptive(hass)]).then((r) => r[0]);
+}
+
+function probeBrightnessTempOnly(hass) {
   if (brightnessTempRegistered()) return Promise.resolve(true);
   if (!brightnessTempProbe) {
     brightnessTempProbe = (async () => {
@@ -589,6 +645,9 @@ function featuresFor(stateObj, hass) {
         // Saturation folds into a square next to the hue strip, so this
         // stays one row; without it the feature shows hue only.
         out.push({ type: "light-color", controls: "hue_saturation" });
+      }
+      if (hass && adaptiveRegistered() && adaptiveCovers(hass, stateObj.entity_id)) {
+        out.push({ type: `custom:${ADAPTIVE_FEATURE}` });
       }
       break;
     }
